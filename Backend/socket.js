@@ -13,7 +13,7 @@ const isValidLocation = (location) => {
         typeof location.lat === 'number' &&
         typeof location.lng === 'number'
     );
-}
+} 
 
 export const initializeSocket = (server) => {
     io = new Server(server, {
@@ -121,7 +121,7 @@ export const initializeSocket = (server) => {
         socket.on('disconnect', () => {
             console.log(`Client disconnected: ${socket.id}`);
 
-            for (const [captainId, sId] of onlineCaptainSockets.entries()) {
+            for (const [captainId, sId] of onlineCaptainSockets.entries()) { 
                 if (sId === socket.id) {
                     onlineCaptainSockets.delete(captainId);
                     console.log(`Captain ${captainId} is now offline`);

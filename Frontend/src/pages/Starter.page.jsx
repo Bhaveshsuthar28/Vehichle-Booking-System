@@ -18,7 +18,7 @@ export const Starter = () => {
 
       <div className="relative bg-white px-8 py-16 rounded-t-3xl shadow-2xl z-10">
         <h2 className="text-2xl font-bold text-black text-center">
-          Get Started with Uber
+          Get Started with Ride
         </h2>
         <Link
           to="/user-login"

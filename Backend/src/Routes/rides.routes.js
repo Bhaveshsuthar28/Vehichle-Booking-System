@@ -10,7 +10,8 @@ RideRouter.post('/create' ,
    body('pickup').isString().isLength({min : 3}).withMessage('Invalid pickup address'),
    body('destination').isString().isLength({min : 3}).withMessage('Invaild desitination address'),
    body('vehicleType').isString().isIn(['car' , 'bike', 'auto']).withMessage('Invalid vehicleType')
- ,  createRide)
+ ,  createRide
+)
 
 RideRouter.get('/get-fare' , authUser , 
    query('pickup').isString().isLength({min : 3}).withMessage('Invalid pickup address'),

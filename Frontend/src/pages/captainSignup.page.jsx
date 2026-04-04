@@ -15,7 +15,7 @@ export const CaptainSignUp = () => {
     const [capacity, setcapacity] = useState('');
     const [vehicletype, setvehicletype] = useState('');
 
-    const {captain , setCaptain} = useContext(CaptainDataContext);
+    const {setCaptain} = useContext(CaptainDataContext);
     const navigate = useNavigate();
 
     const SubmitHandler = async (e) => {

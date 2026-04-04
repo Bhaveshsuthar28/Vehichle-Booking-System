@@ -23,7 +23,7 @@ const App = () => (
     <RouterRoute
       path="/riding"
       element={
-        <RequireUser>
+        <RequireUser> 
           <RidingLive />
         </RequireUser>
       }
