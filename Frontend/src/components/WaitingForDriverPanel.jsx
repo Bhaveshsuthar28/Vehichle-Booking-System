@@ -1,72 +1,91 @@
-import { ChevronDown  ,LocateFixed,Pin,Wallet} from "lucide-react"
+import { useState } from 'react';
+import { ChevronDown, Info } from 'lucide-react';
+import { Button } from './common/Button.jsx';
+import { ConfirmationDialog } from './common/ConfirmationDialog.jsx';
+import { CaptainCard } from './ride/CaptainCard.jsx';
+import { FareSummary } from './ride/FareSummary.jsx';
+import { RideStatus } from './ride/RideStatus.jsx';
 
-export const WaitingForDriver = ({setwaitingDriverPanel , rideInfo}) => {
+export const WaitingForDriver = ({
+  rideInfo,
+  routeMeta = null,
+  isCancelling = false,
+  onMinimize,
+  onCancelRide,
+}) => {
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
 
-    const splitAddress = (address) => {
-        const parts = (address ?? '').split(',').map((part) => part.trim()).filter(Boolean);
-        const heading = parts.shift() ?? '';
-        const details = parts.length ? parts.join(', ') : '';
-        return { heading, details };
-    }
-
-    const pickupLocation = splitAddress(rideInfo?.pickup);
-    const destinationLocation = splitAddress(rideInfo?.destination);
-
-    const captain = rideInfo?.captain;
-    const captainName = captain?.fullname
-        ? `${captain.fullname.firstname ?? ''} ${captain.fullname.lastname ?? ''}`.trim()
-        : 'Driver';
-    const vehicle = captain?.vehicle;
-    const otp = rideInfo?.otp ?? '--';
-    const fare = rideInfo?.fare ?? '--';
-
-    return(
-        <div className="">
-            <h5 className="flex justify-center p-1 text-center w-[93%] absolute top-2" onClick={() => {
-                setwaitingDriverPanel(false)
-            }}>
-                <ChevronDown className="bg-gray-200 rounded-full active:bg-green-400"/>
-            </h5>
-
-            <div className="flex items-center justify-between">
-                <img  className="h-16" alt="car" src="https://cn-geo1.uber.com/image-proc/crop/resizecrop/udam/format=auto/width=956/height=538/srcb64=aHR0cHM6Ly90Yi1zdGF0aWMudWJlci5jb20vcHJvZC91ZGFtLWFzc2V0cy83NjRlZGFmYS00NzJiLTRmZTYtYmY4YS03NGE4OTRhZDNkZWEucG5n"/>
-                <div className="text-right">
-                    <h2 className="text-lg font-medium ">{captainName}</h2>
-                    <h4 className="text-2xl font-semibold pb-1">{vehicle?.plate ?? '--'}</h4>
-                    <p className="text-sm text-gray-600">Colour : {vehicle?.color ?? '--'}</p>
-                    <p className="font-meduim font-semibold text-lg">OTP : {otp}</p>
-                </div>
-            </div>
-
-            <div className="flex gap-2 justify-between flex-col items-center mt-5">
-                <div className="w-full">
-                    <div className="flex items-center gap-3">
-                        <Pin className="h-6 w-6"/>
-                        <div className="flex flex-col m-2">
-                            <h3 className="text-lg font-semibold">{pickupLocation.heading || 'Pickup'}</h3>
-                            {!!pickupLocation.details && (
-                                <p className="text-sm text-gray-600">{pickupLocation.details}</p>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3 border-t-2">
-                        <LocateFixed className="h-6 w-6"/>
-                        <div className="flex flex-col m-2">
-                        <h3 className="text-lg font-semibold">{destinationLocation.heading || 'Pickup'}</h3>
-                            {!!destinationLocation.details && (
-                                <p className="text-sm text-gray-600">{destinationLocation.details}</p>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3 border-t-2 mb-5">
-                        <Wallet className="h-6 w-6"/>
-                        <div className="flex flex-col m-2">
-                            <h3 className="text-lg font-semibold">₹{fare}</h3>
-                            <p className="text-sm text-gray-600">Cash</p>
-                        </div>
-                    </div>
-                </div>
-            </div>  
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RideStatus status={rideInfo?.arrivedAt ? 'arrived' : rideInfo?.status || 'accepted'} />
+          <span
+            className={`text-xs font-semibold ${
+              rideInfo?.arrivedAt ? 'text-[#16A36A]' : 'text-[#687386]'
+            }`}
+          >
+            {rideInfo?.arrivedAt
+              ? 'Captain has arrived at pickup'
+              : routeMeta?.etaMinutes != null
+                ? `Captain arriving in ~${routeMeta.etaMinutes} min (${routeMeta.distanceKm ?? '--'} km)`
+                : 'Captain is on the way'}
+          </span>
         </div>
-    )
-}
+        {onMinimize && (
+          <button
+            type="button"
+            onClick={onMinimize}
+            aria-label="Minimize ride panel"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F6F8] text-[#17243A] hover:bg-[#E2E6ED] transition"
+          >
+            <ChevronDown className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      <CaptainCard captain={rideInfo?.captain} otp={rideInfo?.otp} />
+
+      <FareSummary
+        pickup={rideInfo?.pickup}
+        destination={rideInfo?.destination}
+        fare={rideInfo?.fare}
+        distanceKm={rideInfo?.distance ?? null}
+        durationMin={rideInfo?.durations ?? null}
+        breakdown={rideInfo?.fareBreakdown || null}
+        passengerCount={rideInfo?.passengerCount || null}
+      />
+
+      <div className="flex items-center gap-2 rounded-xl bg-[#F5F6F8] px-3 py-2 text-xs text-[#687386]">
+        <Info className="h-4 w-4 shrink-0 text-[#17243A]" />
+        <span>Captain contact calling/chat is awaiting backend integration.</span>
+      </div>
+
+      {onCancelRide && (
+        <Button
+          variant="outline"
+          fullWidth
+          loading={isCancelling}
+          onClick={() => setCancelModalOpen(true)}
+        >
+          Cancel Ride
+        </Button>
+      )}
+
+      <ConfirmationDialog
+        open={cancelModalOpen}
+        onClose={() => setCancelModalOpen(false)}
+        onConfirm={() => {
+          setCancelModalOpen(false);
+          onCancelRide?.();
+        }}
+        loading={isCancelling}
+        title="Cancel assigned ride?"
+        description="Your assigned Captain will be notified that this ride was cancelled."
+        confirmLabel="Confirm Cancellation"
+        cancelLabel="Stay on Ride"
+        confirmVariant="danger"
+      />
+    </div>
+  );
+};

@@ -1,20 +1,20 @@
-import { userModel } from "../Models/user.model.js";
+import { userModel } from '../Models/user.model.js';
+import { AppError } from '../utils/AppError.js';
 
-const CreateUser = async({firstname , lastname , email , password}) => {
-    if(!firstname || !lastname || !email || !password){
-        throw new Error("All fields are required");
-    }
+export const CreateUser = async ({ firstname, lastname, email, phone = null, password }) => {
+  if (!firstname || !email || !password) {
+    throw new AppError(400, 'Firstname, email, and password are required', 'MISSING_FIELDS');
+  }
 
-    const user = userModel.create({
-        fullname :{
-            firstname,
-            lastname
-        },
-        email,
-        password
-    })
+  const user = await userModel.create({
+    fullname: {
+      firstname,
+      ...(lastname ? { lastname } : {}),
+    },
+    email,
+    ...(phone ? { phone } : {}),
+    password,
+  });
 
-    return user;
-}
-
-export {CreateUser}; 
+  return user;
+};

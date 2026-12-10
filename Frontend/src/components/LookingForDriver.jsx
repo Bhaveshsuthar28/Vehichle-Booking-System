@@ -1,71 +1,120 @@
-import { ChevronDown  ,LocateFixed,Pin, Wallet} from "lucide-react"
+import { useEffect, useState } from 'react';
+import { AlertCircle, RefreshCw, X } from 'lucide-react';
+import { Button } from './common/Button.jsx';
+import { ConfirmationDialog } from './common/ConfirmationDialog.jsx';
+import { FareSummary } from './ride/FareSummary.jsx';
+import { RideStatus } from './ride/RideStatus.jsx';
 
-export const LookingRide = ({setlookingPanelOpen , pick , destination , Fare , vehicleType ,}) => {
+const SEARCH_TIMEOUT_SECONDS = 45;
 
-    const splitAddress = (address) => {
-        const parts = (address ?? '').split(',').map((part) => part.trim()).filter(Boolean);
-        const heading = parts.shift() ?? '';
-        const details = parts.length ? parts.join(', ') : '';
-        return { heading, details };
-    }
+export const LookingRide = ({
+  ride,
+  pick,
+  destination,
+  Fare = {},
+  fareData = null,
+  vehicleType,
+  passengerCount = 1,
+  tripMeta = null,
+  isCancelling = false,
+  onRetrySearch,
+  onCancelRide,
+}) => {
+  const [elapsed, setElapsed] = useState(0);
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
 
-    const pickupParts = splitAddress(pick);
-    const destinationParts = splitAddress(destination);
+  useEffect(() => {
+    setElapsed(0);
+    const timer = setInterval(() => {
+      setElapsed((prev) => prev + 1);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [ride?._id]);
 
-    return(
-        <div className="">
-            
-            <h5 className="flex justify-center p-1 text-center w-[93%] absolute top-2" onClick={() => {
-                setlookingPanelOpen(false)
-            }}>
-                <ChevronDown className="bg-gray-200 rounded-full active:bg-green-400"/>
-            </h5>
-            <div className="relative w-full h-1 bg-green-200 rounded overflow-hidden mb-5">
-                <div className="absolute top-0 left-0 h-full w-1/3 bg-green-600 transform -translate-x-full animate-slide"></div>
-            </div>
-            <h3 className="text-2xl font-semibold mb-5 text-center">Looking for a Driver</h3>
+  const timedOut = elapsed >= SEARCH_TIMEOUT_SECONDS;
 
-            <div className="flex gap-2 justify-between flex-col items-center">
-                <img  className="h-16" alt="car" src="https://cn-geo1.uber.com/image-proc/crop/resizecrop/udam/format=auto/width=956/height=538/srcb64=aHR0cHM6Ly90Yi1zdGF0aWMudWJlci5jb20vcHJvZC91ZGFtLWFzc2V0cy83NjRlZGFmYS00NzJiLTRmZTYtYmY4YS03NGE4OTRhZDNkZWEucG5n"/>
-                <div className="w-full">
-                    <div className="flex items-center gap-3">
-                        <Pin className="h-6 w-6"/>
-                        <div className="flex flex-col m-2">
-                            <h3 className="text-lg font-semibold">{pickupParts.heading || 'Pickup'}</h3>
-                            {!!pickupParts.details && (
-                                <p className="text-sm text-gray-600">{pickupParts.details}</p>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3 border-t-2">
-                        <LocateFixed className="h-6 w-6"/>
-                        <div className="flex flex-col m-2">
-                            <h3 className="text-lg font-semibold">{destinationParts.heading || 'Destination'}</h3>
-                            {!!destinationParts.details && (
-                                <p className="text-sm text-gray-600">{destinationParts.details}</p>
-                            )}
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-3 border-t-2 mb-5">
-                        <Wallet className="h-6 w-6"/>
-                        <div className="flex flex-col m-2">
-                            <h3 className="text-lg font-semibold">₹{Fare[vehicleType]}</h3>
-                            <p className="text-sm text-gray-600">Cash</p>
-                        </div>
-                    </div>
-                </div>
-            </div>  
-            <style>
-                {`
-                @keyframes slide {
-                    0% { transform: translateX(-100%); }
-                    100% { transform: translateX(200%); }
-                }
-                .animate-slide {
-                    animation: slide 1s linear infinite;
-                }
-                `}
-            </style>
+  return (
+    <div className="space-y-4">
+      {!timedOut ? (
+        <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[#E2E6ED]">
+          <div className="animate-rm-progress absolute left-0 top-0 h-full w-1/3 rounded-full bg-[#FFC928]" />
         </div>
-    )
-}
+      ) : (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-[#E7A522]/40 bg-[#FFC928]/15 p-3">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#17243A]" />
+          <div className="text-xs text-[#17243A]">
+            <p className="font-bold">No captain accepted yet</p>
+            <p className="mt-0.5 text-[#687386]">
+              Captains near your pickup may be busy. You can keep waiting, retry dispatch, or dismiss this view.
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2">
+        <div>
+          <h3 className="text-lg font-extrabold text-[#17243A]">
+            {timedOut ? 'Still looking for a Captain' : 'Finding a Captain nearby'}
+          </h3>
+          <p className="text-xs text-[#687386]">
+            {vehicleType ? <span className="font-semibold capitalize text-[#17243A]">{vehicleType}</span> : 'Ride'}
+            {ride?.searchRadiusKm ? ` · ${ride.searchRadiusKm} km radius` : ''}
+            {ride?.dispatchedCount > 0 ? ` · ${ride.dispatchedCount} notified` : ''}
+            {` · ${elapsed}s`}
+          </p>
+        </div>
+        <RideStatus status={ride?.status || 'pending'} />
+      </div>
+
+      <FareSummary
+        pickup={ride?.pickup || pick}
+        destination={ride?.destination || destination}
+        fare={ride?.fare ?? Fare?.[vehicleType]}
+        distanceKm={ride?.distance ?? tripMeta?.distance ?? null}
+        durationMin={ride?.durations ?? tripMeta?.time ?? null}
+        breakdown={ride?.fareBreakdown || fareData?.quotes?.[vehicleType] || null}
+        passengerCount={ride?.passengerCount || passengerCount}
+        city={fareData?.city || null}
+      />
+
+      <div className="flex flex-col sm:flex-row gap-2.5">
+        {timedOut && onRetrySearch && (
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => {
+              setElapsed(0);
+              onRetrySearch();
+            }}
+            leftIcon={<RefreshCw className="h-4 w-4" />}
+          >
+            Retry Dispatch
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          fullWidth
+          onClick={() => setConfirmCancelOpen(true)}
+          leftIcon={<X className="h-4 w-4" />}
+        >
+          Cancel Request
+        </Button>
+      </div>
+
+      <ConfirmationDialog
+        open={confirmCancelOpen}
+        onClose={() => setConfirmCancelOpen(false)}
+        onConfirm={() => {
+          setConfirmCancelOpen(false);
+          onCancelRide?.();
+        }}
+        loading={isCancelling}
+        title="Cancel ride request?"
+        description="This will cancel your pending ride request on the server."
+        confirmLabel="Cancel Ride"
+        cancelLabel="Keep Waiting"
+        confirmVariant="danger"
+      />
+    </div>
+  );
+};

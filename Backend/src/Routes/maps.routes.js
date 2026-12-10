@@ -1,23 +1,51 @@
-import express from "express";
-import { authUser } from "../middlewares/auth.middleware.js";
-import { getAutoCompleteSuggestions, GetDistanceTime, MapController } from "../Controllers/Maps.controller.js";
-import { query } from "express-validator";
+import express from 'express';
+import { query } from 'express-validator';
+import { authUser } from '../middlewares/auth.middleware.js';
+import {
+  getAutoCompleteSuggestions,
+  GetDistanceTime,
+  MapController,
+} from '../Controllers/Maps.controller.js';
+import { createRateLimiter } from '../middlewares/rateLimit.middleware.js';
 
 const MapRouter = express.Router();
 
-MapRouter.get('/get-coordinate' ,
-    query('address').isString().isLength({min : 3})
-    , authUser , MapController)
+const mapsRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 60,
+  keyPrefix: 'maps',
+  message: 'Too many map requests. Please slow down.',
+});
 
-MapRouter.get('/get-distance-time',
-    query('origin').isString().isLength({min : 3}),
-    query('destination').isString().isLength({min : 3}),
-    authUser, GetDistanceTime
-)
+MapRouter.get(
+  '/get-coordinate',
+  authUser,
+  mapsRateLimiter,
+  [query('address').isString().trim().isLength({ min: 3 }).withMessage('Invalid address')],
+  MapController
+);
 
-MapRouter.get('/get-suggestions', 
-    query('input').isString().isLength({min : 3}),
-    authUser, getAutoCompleteSuggestions
-)
+MapRouter.get(
+  '/get-distance-time',
+  authUser,
+  mapsRateLimiter,
+  [
+    query('origin').isString().trim().isLength({ min: 3 }).withMessage('Invalid origin'),
+    query('destination')
+      .isString()
+      .trim()
+      .isLength({ min: 3 })
+      .withMessage('Invalid destination'),
+  ],
+  GetDistanceTime
+);
 
-export {MapRouter}
+MapRouter.get(
+  '/get-suggestions',
+  authUser,
+  mapsRateLimiter,
+  [query('input').isString().trim().isLength({ min: 3 }).withMessage('Invalid input')],
+  getAutoCompleteSuggestions
+);
+
+export { MapRouter };

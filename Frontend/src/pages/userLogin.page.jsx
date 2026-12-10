@@ -1,82 +1,150 @@
-import { useContext, useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
-import { UserDataContext } from "../context/UserDataContext.jsx";
-import axios from "axios"
-import MainLogo from "../assests/Logo.png";
+import { useContext, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Car, Mail } from 'lucide-react';
+import { UserDataContext } from '../context/UserDataContext.jsx';
+import { AuthShell } from '../components/layout/AuthShell.jsx';
+import { Button, Input, PasswordInput, useToast } from '../components/common/index.js';
+import {
+  USER_TOKEN_KEY,
+  authService,
+  getApiErrorMessage,
+} from '../services/api.js';
+import { isValidEmail } from '../utils/ride.utils.js';
 
 export const UserLogin = () => {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const [email , setemail] = useState('');
-    const [password , setpassword] = useState('');
+  const { setuser } = useContext(UserDataContext);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
 
-    const {setuser} = useContext(UserDataContext)
-    const navigate = useNavigate();
-
-    const SubmitHandler = async(e) => {
-        e.preventDefault();
-        const userData = {
-            email: email,
-            password : password
-        };
-
-        const response = await axios.post(`${import.meta.env.VITE_BASE_URL}/api/users/login` , userData);
-
-        if(response.status === 200){
-            const data = response.data;
-            setuser(data.user);
-            localStorage.setItem('userToken', data.token)
-            navigate('/home')
-        }
-        setemail('');
-        setpassword('');
+  const validate = () => {
+    const errors = {};
+    if (!email.trim()) {
+      errors.email = 'Email address is required.';
+    } else if (!isValidEmail(email)) {
+      errors.email = 'Enter a valid email address.';
     }
+    if (!password) {
+      errors.password = 'Password is required.';
+    } else if (password.length < 6) {
+      errors.password = 'Password must be at least 6 characters.';
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
-    return(
-        <>
-            <div className="p-7 flex h-screen flex-col justify-between">
-                <div>
-                    <img className="w-16 mb-8" src={MainLogo}/>
-                    <form
-                        onSubmit={SubmitHandler}
-                    >
-                        <h3 className="text-lg font-medium mb-2">What's your email</h3> 
-                        <input 
-                            required 
-                            type="email" 
-                            value={email}
-                            onChange={(e) => setemail(e.target.value)}
-                            className="bg-[#eeeeee] mb-7 rounded px-4 py-2 border w-full text-lg placeholder:text-base"
-                            placeholder="email@exmaple.com"
-                        />
+  const SubmitHandler = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setServerError('');
+    if (!validate()) return;
 
-                        <h3 className="text-lg font-medium mb-2 ">Enter Password</h3>
+    setIsSubmitting(true);
+    try {
+      const response = await authService.userLogin({
+        email: email.trim(),
+        password,
+      });
 
-                        <input 
-                            required
-                            type="password"
-                            value={password}
-                            onChange={(e) => setpassword(e.target.value)}
-                            className="bg-[#eeeeee] mb-7 rounded px-4 py-2 border w-full text-lg placeholder:text-base"
-                            placeholder="password"
-                        />
+      if (response.status === 200 || response.status === 201) {
+        const data = response.data;
+        localStorage.setItem(USER_TOKEN_KEY, data.token);
+        setuser(data.user);
+        toast.success('Signed in to RideMesh.');
+        const redirectTo = location.state?.from?.pathname || '/home';
+        navigate(redirectTo, { replace: true });
+      }
+    } catch (error) {
+      const msg = getApiErrorMessage(error, 'Invalid email or password.');
+      setServerError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-                        <button className="w-full bg-black text-white font-semibold py-3 rounded mt-6">Login</button>
+  return (
+    <AuthShell
+      title="Welcome back"
+      subtitle="Sign in with your passenger account to book rides."
+      footerSlot={
+        <Link to="/captain-login" className="block">
+          <Button
+            variant="secondary"
+            fullWidth
+            leftIcon={<Car className="h-4 w-4 text-[#FFC928]" />}
+          >
+            Sign in as Captain
+          </Button>
+        </Link>
+      }
+    >
+      <form onSubmit={SubmitHandler} noValidate className="space-y-4">
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#DC4545]/30 bg-[#DC4545]/10 px-3.5 py-2.5 text-sm font-medium text-[#DC4545]"
+          >
+            {serverError}
+          </div>
+        )}
 
-                        <p className="text-center mt-4">
-                            New here?
-                            <Link
-                                className="ml-2 text-blue-600 hover:underline"
-                                to='/user-signup'
-                            >
-                                Create new Account
-                            </Link>
-                        </p>
-                    </form>
-                </div>
-                <div>
-                    <Link className="flex items-center justify-center w-full bg-[#10b461] text-white font-semibold py-3 rounded mb-6" to="/captain-login">Sign in as Captain</Link>
-                </div>
-            </div>
-        </>
-    )
-}
+        <Input
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          placeholder="you@example.com"
+          leftIcon={<Mail className="h-4 w-4" />}
+          value={email}
+          error={fieldErrors.email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
+          }}
+        />
+
+        <div>
+          <PasswordInput
+            label="Password"
+            autoComplete="current-password"
+            required
+            placeholder="Enter your password"
+            value={password}
+            error={fieldErrors.password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
+            }}
+          />
+          <div className="mt-1.5 flex justify-end">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[#687386] hover:text-[#17243A] underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+        </div>
+
+        <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
+          {isSubmitting ? 'Signing in...' : 'Sign In'}
+        </Button>
+
+        <p className="pt-1 text-center text-sm text-[#687386]">
+          New to RideMesh?{' '}
+          <Link to="/user-signup" className="font-bold text-[#17243A] underline">
+            Create an account
+          </Link>
+        </p>
+      </form>
+    </AuthShell>
+  );
+};

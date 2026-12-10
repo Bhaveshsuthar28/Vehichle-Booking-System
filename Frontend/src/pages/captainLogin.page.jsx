@@ -1,83 +1,151 @@
-import { Link, useNavigate } from "react-router-dom"
-import { useContext, useState } from "react";
-import { CaptainDataContext} from "../context/UserDataContext.jsx";
-import axios from "axios";
-import MainLogo from "../assests/Logo.png";
+import { useContext, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Mail, User } from 'lucide-react';
+import { CaptainDataContext } from '../context/UserDataContext.jsx';
+import { AuthShell } from '../components/layout/AuthShell.jsx';
+import { Button, Input, PasswordInput, useToast } from '../components/common/index.js';
+import {
+  CAPTAIN_TOKEN_KEY,
+  authService,
+  getApiErrorMessage,
+} from '../services/api.js';
+import { isValidEmail } from '../utils/ride.utils.js';
 
 export const CaptainLogin = () => {
-    const [email , setemail] = useState('');
-    const [password , setpassword] = useState('');
-    
-    const {captain , setCaptain} = useContext(CaptainDataContext)
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [serverError, setServerError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const navigate = useNavigate();
+  const { setCaptain } = useContext(CaptainDataContext);
+  const navigate = useNavigate();
+  const location = useLocation();
+  const toast = useToast();
 
-    const SubmitHandler = async (e) => {
-        e.preventDefault();
-        const Capatain = {
-            email: email,
-            password : password
-        }
-
-        const response = await axios.post(`${import.meta.env.VITE_BASE_URL}/api/captains/login`, Capatain);
-
-        if(response.status === 201){
-            const data = response.data;
-            setCaptain(data.captain);
-            localStorage.setItem('captainToken', data.token)
-            navigate('/captain-home')
-        }
-        setemail('');
-        setpassword('');
+  const validate = () => {
+    const errors = {};
+    if (!email.trim()) {
+      errors.email = 'Email address is required.';
+    } else if (!isValidEmail(email)) {
+      errors.email = 'Enter a valid email address.';
     }
+    if (!password) {
+      errors.password = 'Password is required.';
+    } else if (password.length < 6) {
+      errors.password = 'Password must be at least 6 characters.';
+    }
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
 
-    return(
-        <>
-            <div className="p-7 flex h-screen flex-col justify-between">
-                <div>
-                    <img className="w-16 mb-8" src={MainLogo} />
-                    <h1 className="text-center text-3xl font-semibold text-blue-600 my-4">Welcome Captain</h1>
-                    <form
-                        onSubmit={SubmitHandler}
-                    >
-                        <h3 className="text-lg font-medium mb-2">What's your email</h3> 
-                        <input 
-                            required 
-                            type="email" 
-                            value={email}
-                            onChange={(e) => setemail(e.target.value)}
-                            className="bg-[#eeeeee] mb-7 rounded px-4 py-2 border w-full text-lg placeholder:text-base"
-                            placeholder="email@exmaple.com"
-                        />
+  const SubmitHandler = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+    setServerError('');
+    if (!validate()) return;
 
-                        <h3 className="text-lg font-medium mb-2 ">Enter Password</h3>
+    setIsSubmitting(true);
+    try {
+      const response = await authService.captainLogin({
+        email: email.trim(),
+        password,
+      });
 
-                        <input 
-                            required
-                            type="password" 
-                            value={password}
-                            onChange={(e) => setpassword(e.target.value)}
-                            className="bg-[#eeeeee] mb-7 rounded px-4 py-2 border w-full text-lg placeholder:text-base"
-                            placeholder="password"
-                        />
+      if (response.status === 200 || response.status === 201) {
+        const data = response.data;
+        localStorage.setItem(CAPTAIN_TOKEN_KEY, data.token);
+        setCaptain(data.captain);
+        toast.success('Welcome back, Captain.');
+        const redirectTo = location.state?.from?.pathname || '/captain-home';
+        navigate(redirectTo, { replace: true });
+      }
+    } catch (error) {
+      const msg = getApiErrorMessage(error, 'Invalid captain credentials.');
+      setServerError(msg);
+      toast.error(msg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-                        <button className="w-full bg-black text-white font-semibold py-3 rounded mt-5">Login</button>
+  return (
+    <AuthShell
+      title="Captain Sign In"
+      subtitle="Go online, accept rides, and track trips in real time."
+      badgeText="Captain"
+      footerSlot={
+        <Link to="/user-login" className="block">
+          <Button
+            variant="outline"
+            fullWidth
+            leftIcon={<User className="h-4 w-4" />}
+          >
+            Sign in as Passenger
+          </Button>
+        </Link>
+      }
+    >
+      <form onSubmit={SubmitHandler} noValidate className="space-y-4">
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#DC4545]/30 bg-[#DC4545]/10 px-3.5 py-2.5 text-sm font-medium text-[#DC4545]"
+          >
+            {serverError}
+          </div>
+        )}
 
-                        <p className="text-center mt-2">
-                            Join a fleet?
-                            <Link
-                                className="ml-2 text-blue-600 hover:underline"
-                                to='/captain-signup'
-                            >
-                                Register as a Captain
-                            </Link>
-                        </p>
-                    </form>
-                </div>
-                <div>
-                    <Link className="flex items-center justify-center w-full bg-[#10b461] text-white font-semibold py-3 rounded mt-5" to="/user-login">Sign in as User</Link>
-                </div>
-            </div>
-        </>
-    )
-}
+        <Input
+          label="Captain email"
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          required
+          placeholder="captain@example.com"
+          leftIcon={<Mail className="h-4 w-4" />}
+          value={email}
+          error={fieldErrors.email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            if (fieldErrors.email) setFieldErrors((p) => ({ ...p, email: '' }));
+          }}
+        />
+
+        <div>
+          <PasswordInput
+            label="Password"
+            autoComplete="current-password"
+            required
+            placeholder="Enter your password"
+            value={password}
+            error={fieldErrors.password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              if (fieldErrors.password) setFieldErrors((p) => ({ ...p, password: '' }));
+            }}
+          />
+          <div className="mt-1.5 flex justify-end">
+            <Link
+              to="/forgot-password"
+              className="text-xs font-semibold text-[#687386] hover:text-[#17243A] underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+        </div>
+
+        <Button type="submit" fullWidth size="lg" loading={isSubmitting}>
+          {isSubmitting ? 'Signing in...' : 'Sign In as Captain'}
+        </Button>
+
+        <p className="pt-1 text-center text-sm text-[#687386]">
+          Want to join the RideMesh fleet?{' '}
+          <Link to="/captain-signup" className="font-bold text-[#17243A] underline">
+            Register as Captain
+          </Link>
+        </p>
+      </form>
+    </AuthShell>
+  );
+};

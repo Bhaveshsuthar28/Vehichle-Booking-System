@@ -1,69 +1,120 @@
-import { ChevronDown , User2Icon} from 'lucide-react';
+import { Users, X } from 'lucide-react';
+import { VEHICLE_CATALOG } from '../utils/ride.utils.js';
+import { ErrorState, Skeleton } from './common/index.js';
+import { VehicleCard } from './ride/VehicleCard.jsx';
 
-export const VehiclePanel = ({setconfirmRidePanel , setvehiclePanelOpen , Fare , vehicleType}) => {
+const PASSENGER_COUNTS = [1, 2, 3, 4];
 
-    return(
-        <>
-            <h5 className="p-3 flex justify-center absolute top-0 left-0 right-0 w-full" onClick={() => {setvehiclePanelOpen(false)}}><ChevronDown className="bg-gray-200 p-1 rounded-full cursor-pointer"/></h5>
-            <h3 className="text-2xl font-semibold px-2 mb-3">Choose a Vehicle</h3>
+export const VehiclePanel = ({
+  Fare = {},
+  fareData = null,
+  tripMeta = null,
+  availabilityCounts = null,
+  availabilityRadiusKm = 5,
+  passengerCount = 1,
+  onPassengerCountChange,
+  selectedVehicle = null,
+  loading = false,
+  error = '',
+  onSelectVehicle,
+  onClose,
+  onRetry,
+}) => {
+  const quotes = fareData?.quotes || {};
+  const city = fareData?.city || null;
 
-            <div onClick={() => {setconfirmRidePanel(true); setvehiclePanelOpen(false); vehicleType('car')}} className="flex items-center justify-between border-2 active:border-black rounded-2xl px-4 py-4 mb-3">
-                <img
-                className="h-12 w-auto object-contain"
-                src="https://cn-geo1.uber.com/image-proc/crop/resizecrop/udam/format=auto/width=956/height=538/srcb64=aHR0cHM6Ly90Yi1zdGF0aWMudWJlci5jb20vcHJvZC91ZGFtLWFzc2V0cy83NjRlZGFmYS00NzJiLTRmZTYtYmY4YS03NGE4OTRhZDNkZWEucG5n"
-                alt="car-logo"
-                /> 
-                <div className="flex-1 ml-4">
-                <h4 className="font-semibold text-xl flex items-center gap-2">
-                    UberGo 
-                    <span className="flex items-center gap-1 text-gray-600 text-base">
-                    <User2Icon className="text-black mr-1"/> 4
-                    </span>
-                </h4>
-                <h5 className="text-sm font-medium text-gray-700">2 mins away</h5>
-                <p className="text-xs text-gray-900">Affordable, compact rides</p>
-                </div>
-                <h2 className="text-xl font-bold text-gray-950">₹{Fare?.car}</h2>
-            </div>
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h3 className="text-lg font-extrabold text-[#17243A]">Choose a Ride</h3>
+          <p className="text-xs text-[#687386]">
+            {tripMeta?.distance
+              ? `${tripMeta.distance} km · approx. ${tripMeta.time} min`
+              : city?.cityName
+                ? `${city.cityName} fare profile`
+                : 'Select vehicle & passenger count'}
+          </p>
+          {city?.cityName && (
+            <p className="mt-0.5 text-[11px] font-semibold text-[#687386]">
+              Tariff: {city.cityName}
+              {city.isDevelopmentExample ? ' (Configured IN rate)' : ''}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close vehicle selection"
+          className="flex h-10 w-10 items-center justify-center rounded-full bg-[#F5F6F8] text-[#17243A] hover:bg-[#E2E6ED] transition"
+        >
+          <X className="h-5 w-5" />
+        </button>
+      </div>
 
-            
-            <div onClick={() => {setconfirmRidePanel(true); setvehiclePanelOpen(false); vehicleType('bike')}} className="flex items-center justify-between border-2 active:border-black rounded-2xl px-4 py-4 mb-3">
-                <img
-                className="h-14 w-auto object-contain"
-                src="https://cn-geo1.uber.com/image-proc/crop/resizecrop/udam/format=auto/width=552/height=368/srcb64=aHR0cHM6Ly90Yi1zdGF0aWMudWJlci5jb20vcHJvZC91ZGFtLWFzc2V0cy8yYzdmYTE5NC1jOTU0LTQ5YjItOWM2ZC1hM2I4NjAxMzcwZjUucG5n"
-                alt="bike-logo"
-                />
-                <div className="flex-1 ml-4">
-                <h4 className="font-semibold text-xl flex items-center gap-2">
-                    Bike 
-                    <span className="flex items-center gap-1 text-gray-600 text-base">
-                    <User2Icon className="text-black mr-1"/> 1
-                    </span>
-                </h4>
-                <h5 className="text-sm font-medium text-gray-700">5 mins away</h5>
-                <p className="text-xs text-gray-900">Affordable motorcycle ride</p>
-                </div>
-                <h2 className="text-xl font-bold text-gray-950">₹{Fare?.bike}</h2>
-            </div>
+      {/* Strict Indian Vehicle Capacity Passenger Count Selector */}
+      <div className="rounded-2xl border border-[#E2E6ED] bg-[#F5F6F8] p-3">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#17243A]">
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            Passengers travelling
+          </span>
+          <span className="text-[11px] font-medium text-[#687386]">Excludes Captain</span>
+        </div>
+        <div className="grid grid-cols-4 gap-2" role="group" aria-label="Passenger count">
+          {PASSENGER_COUNTS.map((count) => {
+            const active = passengerCount === count;
+            return (
+              <button
+                key={count}
+                type="button"
+                onClick={() => onPassengerCountChange?.(count)}
+                aria-pressed={active}
+                className={`min-h-[42px] rounded-xl text-sm font-extrabold transition ${
+                  active
+                    ? 'bg-[#17243A] text-[#FFC928] shadow-xs'
+                    : 'border border-[#E2E6ED] bg-white text-[#17243A] hover:border-[#17243A]/40'
+                }`}
+              >
+                {count}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
-            <div onClick={() => {setconfirmRidePanel(true) ; setvehiclePanelOpen(false); vehicleType('auto')}} className="flex items-center justify-between border-2 active:border-black rounded-2xl px-4 py-4 mb-3">
-                <img
-                className="h-14 w-auto object-contain"
-                src="https://cn-geo1.uber.com/image-proc/crop/resizecrop/udam/format=auto/width=552/height=368/srcb64=aHR0cHM6Ly90Yi1zdGF0aWMudWJlci5jb20vcHJvZC91ZGFtLWFzc2V0cy8xZGRiOGM1Ni0wMjA0LTRjZTQtODFjZS01NmExMWEwN2ZlOTgucG5n"
-                alt="auto-logo"
-                />
-                <div className="flex-1 ml-4">
-                <h4 className="font-semibold text-xl flex items-center gap-2">
-                    Tok-Tuk
-                    <span className="flex items-center gap-1 text-gray-600 text-base">
-                    <User2Icon className="text-black mr-1"/> 3
-                    </span>
-                </h4>
-                <h5 className="text-sm font-medium text-gray-700">7 mins away</h5>
-                <p className="text-xs text-gray-900">Affordable auto ride</p>
-                </div>
-                <h2 className="text-xl font-bold text-gray-950">₹{Fare?.auto}</h2>
-            </div>
-        </>
-    )
-}
+      {loading ? (
+        <div className="space-y-3" aria-busy="true" aria-label="Loading fares">
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+          <Skeleton className="h-20 w-full" />
+        </div>
+      ) : error ? (
+        <ErrorState title="Could not load fares" message={error} onRetry={onRetry} />
+      ) : (
+        <div className="space-y-2.5">
+          {VEHICLE_CATALOG.map((vehicle) => (
+            <VehicleCard
+              key={vehicle.id}
+              vehicle={vehicle}
+              fare={quotes[vehicle.id]?.finalFareInr ?? Fare?.[vehicle.id]}
+              quote={quotes[vehicle.id] || null}
+              passengerCount={passengerCount}
+              etaMinutes={tripMeta?.time ?? null}
+              availableCount={
+                availabilityCounts ? availabilityCounts[vehicle.id] ?? 0 : null
+              }
+              selected={selectedVehicle === vehicle.id}
+              onSelect={onSelectVehicle}
+            />
+          ))}
+          {availabilityCounts && (
+            <p className="text-center text-[11px] font-medium text-[#687386]">
+              Showing online captains within {availabilityRadiusKm} km matching capacity ({passengerCount} pax)
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

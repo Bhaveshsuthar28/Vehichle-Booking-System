@@ -4,7 +4,14 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "nodemon -r dotenv/config --experimental-json-modules index.js"
+    "dev": "nodemon -r dotenv/config --experimental-json-modules index.js",
+    "start": "node index.js",
+    "test": "node scripts/run-tests-sequential.js",
+    "database:migrate": "node src/database/migrations/runner.js up",
+    "database:rollback": "node src/database/migrations/runner.js down",
+    "database:status": "node src/database/migrations/runner.js status",
+    "database:seed": "node src/database/seeds/seed.js",
+    "database:verify": "node src/database/health/verify-cluster.js"
   },
   "keywords": [],
   "author": "",
@@ -14,6 +21,7 @@
     "nodemon": "^3.1.10"
   },
   "dependencies": {
+    "@socket.io/redis-adapter": "^8.3.0",
     "axios": "^1.7.7",
     "bcrypt": "^6.0.0",
     "cloudinary": "^2.7.0",
@@ -22,11 +30,13 @@
     "dotenv": "^16.5.0",
     "express": "^5.1.0",
     "express-validator": "^7.2.0",
+    "ioredis": "^6.1.1",
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.16.0",
     "mongoose-aggregate-paginate-v2": "^1.1.4",
     "multer": "^2.0.1",
     "nodemailer": "^7.0.3",
+    "pg": "^8.23.1",
     "prettier": "^3.5.3",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1"

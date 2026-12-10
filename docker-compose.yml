@@ -1,0 +1,224 @@
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: ridemesh-redis
+    ports:
+      - "127.0.0.1:6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - ridemesh-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  pg_coordinator:
+    build:
+      context: ./infrastructure/citus-postgis
+      dockerfile: Dockerfile
+    image: ridemesh-citus-postgis:13.0-pg16
+    container_name: ridemesh-pg-coordinator
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-ridemesh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-ridemesh_dev_admin_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-ridemesh}
+      PGUSER: ${POSTGRES_ADMIN_USER:-ridemesh_admin}
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:-ridemesh_dev_admin_pw}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=citus,pg_stat_statements"
+      - "-c"
+      - "wal_level=replica"
+      - "-c"
+      - "max_wal_senders=10"
+      - "-c"
+      - "max_prepared_transactions=100"
+      - "-c"
+      - "citus.node_conninfo=sslmode=prefer"
+    volumes:
+      - pg_coord_data:/var/lib/postgresql/data
+    networks:
+      - ridemesh-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-ridemesh_admin} -d ${POSTGRES_DB:-ridemesh}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    depends_on:
+      pg_worker_1:
+        condition: service_healthy
+      pg_worker_2:
+        condition: service_healthy
+      pg_worker_3:
+        condition: service_healthy
+    restart: unless-stopped
+
+  pg_worker_1:
+    image: ridemesh-citus-postgis:13.0-pg16
+    container_name: ridemesh-pg-worker-1
+    expose:
+      - "5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-ridemesh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-ridemesh_dev_admin_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-ridemesh}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=citus,pg_stat_statements"
+      - "-c"
+      - "wal_level=replica"
+      - "-c"
+      - "max_wal_senders=10"
+      - "-c"
+      - "max_prepared_transactions=100"
+    volumes:
+      - pg_worker_1_data:/var/lib/postgresql/data
+    networks:
+      - ridemesh-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-ridemesh_admin} -d ${POSTGRES_DB:-ridemesh}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  pg_worker_2:
+    image: ridemesh-citus-postgis:13.0-pg16
+    container_name: ridemesh-pg-worker-2
+    expose:
+      - "5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-ridemesh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-ridemesh_dev_admin_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-ridemesh}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=citus,pg_stat_statements"
+      - "-c"
+      - "wal_level=replica"
+      - "-c"
+      - "max_wal_senders=10"
+      - "-c"
+      - "max_prepared_transactions=100"
+    volumes:
+      - pg_worker_2_data:/var/lib/postgresql/data
+    networks:
+      - ridemesh-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-ridemesh_admin} -d ${POSTGRES_DB:-ridemesh}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  pg_worker_3:
+    image: ridemesh-citus-postgis:13.0-pg16
+    container_name: ridemesh-pg-worker-3
+    expose:
+      - "5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-ridemesh_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-ridemesh_dev_admin_pw}
+      POSTGRES_DB: ${POSTGRES_DB:-ridemesh}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=citus,pg_stat_statements"
+      - "-c"
+      - "wal_level=replica"
+      - "-c"
+      - "max_wal_senders=10"
+      - "-c"
+      - "max_prepared_transactions=100"
+    volumes:
+      - pg_worker_3_data:/var/lib/postgresql/data
+    networks:
+      - ridemesh-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_ADMIN_USER:-ridemesh_admin} -d ${POSTGRES_DB:-ridemesh}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./Backend
+      dockerfile: Dockerfile
+    image: ridemesh-backend:latest
+    container_name: ridemesh-backend
+    ports:
+      - "127.0.0.1:${BACKEND_PORT:-9000}:9000"
+    env_file:
+      - ./Backend/.env
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+      DB_CLIENT: postgres
+      POSTGRES_HOST: pg_coordinator
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-ridemesh}
+      POSTGRES_APP_USER: ${POSTGRES_APP_USER:-ridemesh_app}
+      POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:-ridemesh_dev_app_pw}
+      REDIS_URL: redis://redis:6379
+      CORS_ORIGIN: http://localhost:5173,http://127.0.0.1:5173
+    networks:
+      - ridemesh-net
+    depends_on:
+      redis:
+        condition: service_healthy
+      pg_coordinator:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9000/health/ready').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_BASE_URL: ""
+        VITE_GEOAPIFY_API_KEY: ${VITE_GEOAPIFY_API_KEY:-}
+    image: ridemesh-frontend:latest
+    container_name: ridemesh-frontend
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-5173}:80"
+    networks:
+      - ridemesh-net
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  ridemesh-net:
+    driver: bridge
+
+volumes:
+  redis_data:
+  pg_coord_data:
+  pg_worker_1_data:
+  pg_worker_2_data:
+  pg_worker_3_data:
