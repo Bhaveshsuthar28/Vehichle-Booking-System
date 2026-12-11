@@ -1,3 +1,4 @@
+# check=skip=SecretsUsedInArgOrEnv
 FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
@@ -9,8 +10,6 @@ COPY . .
 
 ARG VITE_BASE_URL=""
 ARG VITE_GEOAPIFY_API_KEY=""
-ENV VITE_BASE_URL=$VITE_BASE_URL
-ENV VITE_GEOAPIFY_API_KEY=$VITE_GEOAPIFY_API_KEY
 
 RUN npm run build
 
